@@ -1,0 +1,16 @@
+mc4129 is a fan-made preservation project. It is not affiliated with,
+endorsed by, or connected to Mojang Studios or Microsoft.
+
+Minecraft, Minecraft Launcher 1.6.44, and all game software, version jars,
+libraries, assets, textures, logos and artwork are the property of their
+respective owners and are NOT covered by the MIT license of this repository.
+
+This repository and its releases contain no Minecraft game files and no
+game/version data. The mirror directory with preserved versions is built
+locally by tools/client_prepare.sh from public preservation sources.
+The .app skeleton included in releases contains a patched copy of the
+original Launcher 1.6.44 executable, obtained separately by the builder;
+you will need your own legally obtained copy to rebuild it from source.
+
+If you are a rights holder and have concerns about anything in this
+project, please open an issue and it will be addressed promptly.

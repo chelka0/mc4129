@@ -1,0 +1,11 @@
+*.zip
+*.class
+classes*/
+patched-classes/
+testmirror*/
+/mirror/
+mc4129.app/Contents/Resources/mirror/dl/
+mc4129.app/Contents/Resources/mirror/lib/
+mc4129.app/Contents/Resources/mirror/res/
+**/PatchedLauncher.jar
+.DS_Store

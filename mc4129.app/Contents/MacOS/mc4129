@@ -1,0 +1,10 @@
+#!/bin/sh
+# mc4129 - patched Minecraft Launcher 1.6.44 client (OS X 10.7, Apple Java 6)
+RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
+JAVA_HOME_16="$(/usr/libexec/JavaHome -v 1.6 2>/dev/null)"
+if [ -n "$JAVA_HOME_16" ] && [ -x "$JAVA_HOME_16/bin/java" ]; then
+  JAVA="$JAVA_HOME_16/bin/java"
+else
+  JAVA="/usr/bin/java"
+fi
+exec "$JAVA" -Xdock:name="MinecraftLauncher" -jar "$RES/PatchedLauncher.jar" "$@"
