@@ -1,92 +1,113 @@
-# mc4129
+<div align="center">
+  <img src="gr_logo.png">
+  <br><br>
 
-A patched Minecraft Launcher 1.6.44 client for OS X 10.7 (Lion) running on
-Apple Java 6, with a built-in local mirror server.
+  **A patched Minecraft Launcher 1.6.44 for legacy OS X**
 
-The name is the exact distance between the two releases: Launcher 1.6.44 was
-released on 11 September 2015, this patched client on 31 December 2026 —
-**4129 days** later.
+  <br> 
+</div>
 
-## What this is
+# What is this?
 
-- The original 1.6.44 launcher, patched to talk to a local mirror server
-  (`http://127.0.0.1:8765`, plain HTTP — this is what makes it work on
-  Java 6, where modern TLS endpoints are unreachable).
-- The mirror can hold **213 preserved versions**: Pre-Classic, Classic,
-  Indev, Infdev, Alpha (including the long-lost a1.1.1 "Seecret Saturday"
-  build, byte-patched for its grey-screen bug), Beta, releases 1.0–1.7.10
-  and the "Minecraft 2.0" April Fools builds. Everything works fully offline.
-- The dead `mcupdate.tumblr.com` news tab is replaced by a local page:
-  the mc4129 start page, with a toggle link to a preserved snapshot of the
-  original 2014 blog. Your choice is stored in `mirror/startpage.txt`.
-- Fake offline login: any `nick@example.com` + any password. Your player
-  name is the part before `@`.
+So, on September 11, 2015 - the Minecraft Launcher version 1.6.44 was released.
+That was exactly 4129 days ago, and it was precisely 4129 days later that THIS patched Launcher was built.
 
-**This repository contains no game files.** The mirror with the actual
-game versions is prepared separately with `tools/client_prepare.sh`
-(see below). See `NOTICE` for details.
+This launcher, which served as the basis - was built for Mac OS X versions ranging from 10.7 to 10.10 and for use with Java 6 (1.6.0.jdk).
 
-## Quick start
+And this Launcher is an enhanced build, put together 4129 days later (yes, that’s the second time I’ve mentioned it :D).
 
-### 1. Prepare the mirror (on a modern Mac or PC)
+# Why this particular version?
 
-```sh
-git clone <this repo>
-cd mc4129
-sh tools/client_prepare.sh
+Honestly, it was the first one I came across while looking for a working launcher for Mac OS X 10.7. 
+As for the other options: MultiMC couldn't detect Java 6 due to a stupid bug. BetaCraft, despite claiming to support 10.7 - wouldn't launch at all.
+And the original launcher could no longer download the necessary archives and versions on its own. Furthermore, it REQUIRED me to log into an account that I had lost long ago.
+
+# Features
+
+<div align="center">
+  
+# 1. Working offline multi-users and multi-profiles
+No need to modify .json files or a registration mechanism that uses valid Mojang/Microsoft email addresses.
+
+At present, there is no legitimate way to sign into a real account without patching the Launcher itself.
+Moreover, the original Launcher FORCES you to sign in to an account, 
+unless you swap out the .json file for one with a fake user, which will end up working poorly.
+  
+  <img src="gr_acc.png">
+
+</div>
+
+### Operating principle:
+
+The patched Launcher uses a built-in local server `LionMirrorServer` that replaces Mojang's download and authentication endpoints, allowing it to work fully offline.
+Any password works for login, as the server neither reads nor verifies it - everything is sent to the local `http://127.0.0.1:8765/auth/...`.
+
+The same username always yields the same UUID on any machine, while a different username corresponds to a different "player". Like this:
+```java
+String profileId = UUID.nameUUIDFromBytes(
+        ("OfflinePlayer:" + nick).getBytes("UTF-8"))
+        .toString().replace("-", "");
 ```
 
-This downloads the official versions from Mojang's piston-meta and the
-recovered versions from the Celestia/OmniArchive vaults, and builds a
-`mirror/` directory (~700 MB).
 
-Platforms: macOS and Linux work out of the box with a POSIX shell plus
-`curl`, `awk`, `sed`, `grep`, `perl`, `unzip`/`zip` and
-`shasum`/`sha1sum`. On Debian/Ubuntu install them with
-`sudo apt-get install -y curl gawk perl unzip zip`.
-On Windows, run the script inside **Git Bash** (from Git for Windows) —
-`cmd.exe` and PowerShell cannot run it. Git Bash provides most of the
-tools above; if `zip` is missing, install it in your MSYS2/Git Bash
-environment (`pacman -S zip`) or use WSL2 with Ubuntu and follow the
-Linux steps. `.gitattributes` keeps `*.sh` files LF-only on checkout.
+<div align="center">
 
-Useful knobs: `OUT=/path/to/mirror`, `ONLY="b1.7.3 1.6.4"`,
-`SKIP_ASSETS=1`.
+---
 
-Then copy the prepared `mirror/` contents into
-`mc4129.app/Contents/Resources/mirror/` (keep the shipped
-`news-header.png`, `blog-assets/` and `startpage.txt`).
+# 2. Two local news pages
+It’s already built-in and doesn’t require the internet.
 
-### 2. Run on Lion
+The client includes two built-in pages: one for version mc4129, featuring a brief backstory and a list of all available versions, 
+and another containing Minecraft news from 2014 regarding the release of version 1.7.10.
+  
+  <img src="gr_web.png">
 
-Copy `mc4129.app` to a machine running OS X 10.7 with Apple Java 6
-installed and double-click it. A prebuilt Release zip contains the app
-skeleton with `PatchedLauncher.jar` already inside.
+</div>
 
-In **Edit Profile**, enable "Use old versions" (old alpha / old beta)
-and snapshots (for the 2.0 builds) to see the full version list.
+### Operating principle:
 
-## Build from source
+The original Launcher's built-in news browser opened `mcupdate.tumblr.com`, but it failed with a TLS protocol-version error when Tumblr redirected HTTP to modern HTTPS. This address also redirects to the local `LionMirrorServer`.
 
-`PatchedLauncher.jar` is the original 1.6.44 launcher patched at the
-bytecode level (URL splices to the local server; see `scripts/`) with
-three original classes compiled in: `LionMain`, `LionMirrorServer`,
-`LocalLinkHelper` (see `src/`). The original launcher jar is **not**
-included in this repository; you need your own copy to rebuild.
-The server and helper are Java 6 compatible:
+The patched Launcher redirects that address to the local server at `http://127.0.0.1:8765/`, so the tab works offline. (You can open both start pages in your browser too :D).
 
-```sh
-javac -source 6 -target 6 -cp <original-1.6.44.jar> -d classes \
-    src/LionMain.java src/LionMirrorServer.java src/LocalLinkHelper.java
-```
+Also, `mirror/startpage.txt` remembers which one opens by default.
 
-## Legal
+When the launcher closes, the local server stops with it. In short: the old client still thinks it is talking to internet services, while in reality its whole "internet" is a small loopback server sitting right beside it.
+
+<div align="center">
+
+---
+
+# 3. 213 game versions from Mojang and Celestia manifests
+It’s already built-in and doesn’t require the internet.
+
+They are all located in a local mirror, and therefore do not require an internet connection to download game files.
+  
+  <img src="gr_v.png">
+
+</div>
+
+### Operating principle:
+
+When the patched launcher starts, its built-in `LionMirrorServer` listens on `127.0.0.1:8765`. The patched jar redirects the old launcher's hardcoded download, library, asset and authentication URLs to that local HTTP server. From the launcher's point of view, nothing unusual happens: it asks for a version manifest, a library, an asset index or a login response, and receives a perfectly ordinary HTTP answer. The difference is that the answer comes from the same machine - usually from the same process.
+
+The server serves the prepared `mirror/` directory. It contains 213 game versions laid out exactly where the old launcher expects them: version jars and JSON files, libraries, asset indexes and objects. `tools/client_prepare.sh` builds this mirror once from the Mojang and Celestia manifests; after that first preparation, launching the versions needs no network at all.
+
+---
+
+# Local mirror and Launcher Guide
+
+**[MIRROR.md]([https://github.com/chelka0/mc4129/blob/main/MaL.md])** — instructions for preparing and using the mirror, as well as for building the Patched Launcher from source.
+
+---
+
+<div align="center">
 
 Fan preservation project, not affiliated with Mojang or Microsoft.
 Minecraft, Launcher 1.6.44 and all game files, names and artwork belong
 to their respective owners. See `NOTICE`. The MIT license in this
 repository covers only the original code written for this project.
 
-## Credits
 
-Original client by Mojang. Patched client (mc4129) by chelka0.
+
+**Original client by: Mojang. Patched client (mc4129) by: chelka0 and Arena AI.**
