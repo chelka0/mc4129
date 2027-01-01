@@ -12,7 +12,9 @@
 So, on September 11, 2015 - the Minecraft Launcher version 1.6.44 was released.
 That was exactly 4129 days ago, and it was precisely 4129 days later that THIS patched Launcher was built.
 
-This launcher, which served as the basis - was built for Mac OS X versions ranging from 10.7 to 10.10 and for use with Java 6 (1.6.0.jdk).
+This Launcher, which served as the basis - was built for Mac OS X versions ranging from 10.7 to 10.10 and for use with Java 6 (or Java 7-8 if newer). 
+In general, most people are using Mac OS X 10.9, so this version is sufficient.
+
 
 And this Launcher is an enhanced build, put together 4129 days later (yes, that’s the second time I’ve mentioned it :D).
 
