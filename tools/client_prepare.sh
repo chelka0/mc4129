@@ -9,11 +9,27 @@
 #   OUT=mc4129.app/Contents/Resources/mirror   (default ./mirror)
 #   ONLY="b1.7.3 inf-20100320"                 (only these versions)
 #   SKIP_ASSETS=1                              (do not download 1.6+ assets)
-# Requires: curl, awk, sed, grep, shasum or sha1sum; for a1.1.1 also unzip/zip/perl.
+# Requires: curl, awk, sed, grep, perl, unzip, zip, shasum or sha1sum,
+# plus coreutils (tr, sort, mktemp, ...). Linux (Debian/Ubuntu):
+#   sudo apt-get install -y curl gawk perl unzip zip
+# Windows: run inside Git Bash (Git for Windows); cmd.exe/PowerShell won't work.
 # Output: dl/versions/<id>/{json,jar}, lib/<maven path>, res/indexes/, res/<xx>/<hash>.
 # news-header.png, blog-assets/ and startpage.txt live in the repository and
 # are copied into mirror manually (server glue, not game data).
 set -eu
+
+# --- required commands (fail early with a clear list) ---
+_missing=""
+for _cmd in curl awk sed grep perl unzip zip tr sort mktemp; do
+    command -v "$_cmd" >/dev/null 2>&1 || _missing="$_missing $_cmd"
+done
+command -v sha1sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 || _missing="$_missing sha1sum-or-shasum"
+if [ -n "$_missing" ]; then
+    echo "ERROR: missing required command(s):$_missing" >&2
+    echo "Linux (Debian/Ubuntu): sudo apt-get install -y curl gawk perl unzip zip" >&2
+    echo "Windows: run this script inside Git Bash (Git for Windows), or use WSL2 Ubuntu." >&2
+    exit 1
+fi
 
 OUT=${OUT:-mirror}
 ONLY=${ONLY:-}
@@ -312,8 +328,15 @@ want() {
     case " $ONLY " in *" $1 "*) return 0 ;; *) return 1 ;; esac
 }
 
+# --- welcome ---
+[ -t 1 ] && clear 2>/dev/null || true
+echo "This script will prepare the mirror folder with 213 game versions from the Mojang and Celestia manifests."
+sleep 2
+echo ""
+echo ""
+
 # --- piston manifest: id -> version url ---
-echo "fetch piston manifest..."
+echo "[ FETCHING PISTON MANIFEST ]"
 fetch "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json" "$TMP/piston.json"
 tr -d '\n' < "$TMP/piston.json" | sed 's/}, */}\n{/g' > "$TMP/piston-lines.txt"
 piston_url() {
@@ -369,8 +392,10 @@ for_ver() { # id type
         _aid=$(field_after "$TMP/vnorm" '"assetIndex"' id)
         _csha=$(field_after "$TMP/vnorm" '"client":' sha1)
         _curl=$(field_after "$TMP/vnorm" '"client":' url)
-        # json: release type + local assetIndex.url
-        awk -v t="$_type" 'BEGIN{d=0} !d && /"type":/ {sub(/"type": *"[^"]*"/, "\"type\": \"" t "\""); d=1} {print}' "$TMP/v.json" > "$TMP/v2.json"
+        # json: keep piston "type" as-is (for every piston version it already
+        # matches the list; rewriting the first "type" in the file would hit
+        # logging.client.type in alphabetical JSONs, e.g. 1.7.10)
+        cp "$TMP/v.json" "$TMP/v2.json"
         if [ -n "$_aurl" ]; then
             sed "s|$_aurl|$LOCAL/res/indexes/$_aid.json|g" "$TMP/v2.json" > "$TMP/v3.json"
             mv "$TMP/v3.json" "$TMP/v2.json"
@@ -427,8 +452,44 @@ echo "$VERSIONS" | while read -r _line; do
     for_ver "$1" "$2"
 done
 
+# --- versions.json manifest (the launcher fetches this list from the mirror;
+# without it, it only sees versions already installed locally) ---
+echo "[ WRITING VERSIONS MANIFEST ]"
+fetch "https://meta.celestia.sh/v1/manifest.json" "$TMP/celestia.json"
+VERSIONS_ENV="$VERSIONS" OUT_ENV="$OUT" PISTON_ENV="$TMP/piston.json" CELESTIA_ENV="$TMP/celestia.json" perl -e '
+use JSON::PP;
+sub load { my $f = shift; open my $fh, "<", $f or die "$f: $!"; local $/; my $t = <$fh>; close $fh; return JSON::PP->new->decode($t); }
+my $piston = load($ENV{PISTON_ENV});
+my $celestia = load($ENV{CELESTIA_ENV});
+my %pt = map { $_->{id} => $_ } @{$piston->{versions}};
+my %ct = map { $_->{id} => $_ } @{$celestia->{versions}};
+my @entries;
+for my $line (split /\n/, $ENV{VERSIONS_ENV}) {
+    next unless $line =~ /(\S+)\s+(\S+)/;
+    my ($id, $type) = ($1, $2);
+    next unless -f "$ENV{OUT_ENV}/dl/versions/$id/$id.json";
+    my ($time, $rtime);
+    if ($pt{$id}) { $time = $pt{$id}{time}; $rtime = $pt{$id}{releaseTime}; }
+    elsif ($ct{$id}) { $rtime = $ct{$id}{releaseTime}; $time = $rtime; }
+    else { $time = $rtime = "2010-01-01T00:00:00+00:00"; }
+    push @entries, { id => $id, type => $type, time => $time, releaseTime => $rtime };
+}
+@entries = sort { $b->{releaseTime} cmp $a->{releaseTime} || $b->{time} cmp $a->{time} } @entries;
+my ($latest_rel, $latest_snap);
+for my $e (@entries) {
+    $latest_rel = $e->{id} if !defined $latest_rel && $e->{type} eq "release";
+    $latest_snap = $e->{id} if !defined $latest_snap && $e->{type} eq "snapshot";
+}
+$latest_snap = $latest_rel unless defined $latest_snap;
+my $out = { latest => { release => $latest_rel, snapshot => $latest_snap }, versions => \@entries };
+open my $ofh, ">", "$ENV{OUT_ENV}/dl/versions/versions.json" or die "$!";
+print $ofh JSON::PP->new->encode($out);
+close $ofh;
+print "  versions.json: ", scalar(@entries), " versions\n";
+'
+
 # --- libraries (deduplicated by path) ---
-echo "fetch libraries..."
+echo "[ FETCHING LIBRARIES ]"
 sort -u "$TMP/libs.list" > "$TMP/libs-sorted.list"
 while read -r _path _sha _url; do
     [ -n "$_path" ] || continue
@@ -442,7 +503,7 @@ done < "$TMP/libs-sorted.list"
 # --- assets: indexes + objects ---
 if [ "$SKIP_ASSETS" != "1" ]; then
     echo "$PRE16_ID $PRE16_URL $PRE16_SHA" >> "$TMP/indexes.list"
-    echo "fetch asset indexes + objects..."
+    echo "[ FETCHING ASSET INDEXES + OBJECTS ]"
     sort -u "$TMP/indexes.list" | awk '!seen[$1]++' > "$TMP/indexes-sorted.list"
     while read -r _aid _aurl _asha; do
         [ -n "$_aid" ] || continue
@@ -459,6 +520,14 @@ if [ "$SKIP_ASSETS" != "1" ]; then
             fetch "https://resources.download.minecraft.net/$_pre/$_h" "$_dest" "$_h"
         done < "$TMP/hashes.list"
     done < "$TMP/indexes-sorted.list"
+    # the old launcher fetches asset indexes from <download base>/indexes/<assets>.json
+    # (= /dl/indexes/... on the mirror), not from the assetIndex.url in the JSON
+    mkdir -p "$OUT/dl/indexes"
+    cp "$OUT"/res/indexes/*.json "$OUT/dl/indexes/"
 fi
 
-echo "DONE: mirror in $OUT"
+echo "[ DONE ] mirror in $OUT"
+case "$OUT" in
+    *mc4129.app/Contents/Resources/mirror*) ;;
+    *) echo "  Hint: this folder may be in your home folder or in the project folder; then copy dl/, lib/ and res/ into mc4129.app/Contents/Resources/mirror/ (keep news-header.png, blog-assets/ and startpage.txt there)." ;;
+esac
