@@ -97,7 +97,7 @@ The server serves the prepared `mirror/` directory. It contains 213 game version
 
 # Local mirror and Launcher Guide
 
-**[MIRROR.md]([https://github.com/chelka0/mc4129/blob/main/MaL.md])** — instructions for preparing and using the mirror, as well as for building the Patched Launcher from source.
+**[MaL.md](https://github.com/chelka0/mc4129/blob/main/MaL.md)** — instructions for preparing and using the mirror, as well as for building the Patched Launcher from source.
 
 ---
 
