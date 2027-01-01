@@ -68,7 +68,7 @@ and another containing Minecraft news from 2014 regarding the release of version
 
 ### Operating principle:
 
-The original Launcher's built-in news browser opened `mcupdate.tumblr.com`, but it failed with a TLS protocol-version error when Tumblr redirected HTTP to modern HTTPS. This address also redirects to the local `LionMirrorServer`.
+The original Launcher's built-in news browser opened `mcupdate.tumblr.com`, but it failed with a TLS protocol-version error when Tumblr redirected HTTP to modern HTTPS.
 
 The patched Launcher redirects that address to the local server at `http://127.0.0.1:8765/`, so the tab works offline. (You can open both start pages in your browser too :D).
 
